@@ -4,6 +4,7 @@ services:
     ports:
       - "${APP_PORT:-8000}:8000"
     environment:
+      APP_ENV: ${APP_ENV:-dev}
       DATABASE_URL: postgresql://${POSTGRES_USER:-surveyguard}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-surveyguard}
     depends_on:
       db:
