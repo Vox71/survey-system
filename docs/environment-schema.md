@@ -83,4 +83,3 @@ flowchart LR
 | Блокирующих замечаний нет | Схему менять не потребовалось: состав сервисов, порты, том, переменные и порядок запуска уже соответствуют будущему `compose.yaml` |
 | Добавить в README команду `cp .env.example .env` и проверку `/health` | Рекомендация учтена: README содержит `cp .env.example .env` и проверку `/health` после `docker compose up --build` |
 | Практика №3: фактический `compose.yaml` | Стек собран по схеме: `app` + `db`, том `pgdata`, healthcheck БД. Healthcheck приложения реализован через Python, без `curl`; схема обновлена |
-

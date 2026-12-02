@@ -1,9 +1,10 @@
 [project]
 name = "survey-system"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165.0",
     "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
     "uvicorn[standard]>=0.54.0",
 ]
