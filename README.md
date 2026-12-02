@@ -76,14 +76,11 @@ Backend и ML-сервис — отдельные приложения. Backend 
 
 Порт 8000 занят — задайте в `.env` `APP_PORT=8001` и проверяйте `http://localhost:8001/health`.
 
+Режим `prod` (без `/docs`): `APP_ENV=prod` в `.env` и `docker compose up -d`.
+
 ## Локальная разработка без Docker
 
-```bash
-uv sync
-uv run uvicorn main:app --reload
-```
-
-Базы в этом режиме нет: `/` отвечает `200`, `/health` — `503` с `{"status":"unhealthy","database":"DATABASE_URL is not set"}`.
+База доступна только внутри Compose, поэтому приложение запускается через `docker compose up --build`. Запуск без Docker (`uv sync` и `uv run uvicorn main:app`) завершается ошибкой `database_url Field required` — так и должно быть: приложение проверяет настройки при старте.
 
 ## API
 
