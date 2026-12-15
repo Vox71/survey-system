@@ -44,3 +44,9 @@ def test_migrations_applied() -> None:
         ).fetchall()
     tables = {row[0] for row in rows}
     assert {"alembic_version", "surveys"} <= tables
+
+
+def test_survey_statuses() -> None:
+    response = client.get("/surveys/statuses")
+    assert response.status_code == 200
+    assert response.json() == {}
