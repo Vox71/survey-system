@@ -134,7 +134,7 @@ git push --force-with-lease origin <ваша-ветка>
 
 - Прямой push запрещён — только через PR.
 - Минимум **1 approval** до merge.
-- Require status checks to pass — включено (практика №5, 2026-12-15): обязательные проверки `lint` и `secrets` — джобы workflow `.github/workflows/ci.yml`; Require branches to be up to date в этом правиле не отмечено. Обязательные `test` и `build` добавятся на практике №6.
+- Require status checks to pass — включено (практика №5, 2026-12-15): обязательные проверки `lint`, `secrets`, `test`, `build` — джобы workflow `.github/workflows/ci.yml`; Require branches to be up to date в этом правиле не отмечено.
 - Force-push в `main` запрещён.
 - Удаление ветки `main` запрещено.
 
@@ -156,19 +156,45 @@ uv run mypy .
 
 Если в корне есть папка `venv/` (не `.venv/`), локальный mypy ругается на её файлы: `uv run mypy . --exclude "^venv/"`.
 
-## 9. Встречи команды
+## 9. Как запустить тесты локально
+
+Те же шаги, что джоб `test` в CI: миграции, затем pytest с отчётом покрытия. Нужен Docker и PostgreSQL 16; адрес задаётся в `DATABASE_URL`. Вместо `<пользователь>`, `<пароль>`, `<порт>`, `<база>` подставьте свои значения, без угловых скобок.
+
+```bash
+docker run -d --name p6-test-db -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:16
+until docker exec p6-test-db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done
+export DATABASE_URL=postgresql://postgres:<пароль>@127.0.0.1:55432/postgres
+uv run alembic upgrade head
+uv run pytest --cov --cov-report=term-missing
+docker rm -fv p6-test-db
+unset DATABASE_URL
+```
+
+```powershell
+docker run -d --name p6-test-db -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:16
+do { docker exec p6-test-db pg_isready -h 127.0.0.1 -U postgres; Start-Sleep 1 } until ($LASTEXITCODE -eq 0)
+$env:DATABASE_URL = "postgresql://postgres:<пароль>@127.0.0.1:55432/postgres"
+uv run alembic upgrade head
+uv run pytest --cov --cov-report=term-missing
+docker rm -fv p6-test-db
+Remove-Item Env:DATABASE_URL
+```
+
+На Windows используйте `127.0.0.1`, а не `localhost`. Пароль в адресе — заглушка `<пароль>`; для одноразового контейнера это `postgres`. Без Docker тесты с базой не запускаются; миграции без базы проверяются командой `alembic upgrade head --sql` с любым `DATABASE_URL`.
+
+## 10. Встречи команды
 
 - Частота: 2 раза в неделю
 - Канал связи: Telegram
 - Время ответа на сообщения: в течение 24 часов
 
-## 10. Разрешение конфликтов
+## 11. Разрешение конфликтов
 
 1. Обсуждение в команде
 2. Голосование (большинство голосов)
 3. Если не можем решить — обращаемся к преподавателю
 
-## 11. Контакты
+## 12. Контакты
 
 - Тимлид: Волков Михаил, @Mitorn
 - ML-инженер: Тропина Елизавета, @crabs_co
