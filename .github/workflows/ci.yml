@@ -115,7 +115,7 @@ jobs:
     env:
       APP_ENV: dev
       # Джоб идёт на раннере, база — в контейнере с проброшенным портом: хост localhost.
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/postgres  # pragma: allowlist secret
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres  # pragma: allowlist secret
     steps:
       - uses: actions/checkout@v7
 
