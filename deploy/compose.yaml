@@ -1,0 +1,55 @@
+# Стек на сервере (практика №7, ADR 006). Значения — только в deploy/.env рядом с этим файлом.
+# Запуск — в папке deploy на сервере: docker compose pull, затем docker compose up -d.
+
+services:
+  # Единственный сервис с портами наружу (ADR 006, п. 1–2).
+  proxy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy_data:/data
+    depends_on:
+      - app
+
+  # Портов наружу нет: прокси ходит к app по внутренней сети Compose.
+  app:
+    image: ${APP_IMAGE:?set APP_IMAGE in .env}:${APP_TAG:?set APP_TAG in .env}
+    restart: unless-stopped
+    environment:
+      APP_ENV: prod
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql://surveyguard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/surveyguard
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: surveyguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: surveyguard
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U surveyguard -d surveyguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  pgdata:
+  proxy_data:

@@ -26,5 +26,8 @@ class Settings(BaseSettings):
     # Несекретные параметры — с умолчанием
     db_connect_timeout: int = 3
 
+    # Уровень логов: не секрет, умолчание есть, недопустимое значение — ошибка при старте
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
 
 settings = Settings()

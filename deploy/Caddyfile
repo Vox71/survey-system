@@ -1,0 +1,5 @@
+# Caddy: HTTPS для домена команды; сертификат Let's Encrypt Caddy выпускает и продлевает сам.
+# Имя сайта — переменная DOMAIN из deploy/.env (передаётся в контейнер proxy).
+{$DOMAIN} {
+	reverse_proxy app:8000
+}

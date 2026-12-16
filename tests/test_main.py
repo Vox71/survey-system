@@ -17,6 +17,20 @@ def test_root() -> None:
     assert response.json() == {"message": "Hello World"}
 
 
+def test_request_id_is_returned() -> None:
+    response = client.get("/", headers={"X-Request-ID": "test-1"})
+    assert response.status_code == 200
+    assert response.headers["x-request-id"] == "test-1"
+
+
+def test_request_id_is_generated() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    value = response.headers["x-request-id"]
+    assert len(value) == 32
+    assert all(char in "0123456789abcdef" for char in value)
+
+
 def test_version() -> None:
     response = client.get("/version")
     assert response.status_code == 200
