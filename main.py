@@ -4,12 +4,14 @@ from pathlib import Path
 import psycopg
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from api_responses import router as responses_router
 from api_surveys import router as surveys_router
 from app_logging import log, request_context
 from settings import settings
+from web import router as web_router
 
 PYPROJECT = Path(__file__).resolve().parent / "pyproject.toml"
 APP_VERSION = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
@@ -33,6 +35,12 @@ app = FastAPI(
 app.middleware("http")(request_context)
 app.include_router(surveys_router)
 app.include_router(responses_router)
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).resolve().parent / "static"),
+    name="static"
+)
+app.include_router(web_router)
 
 TEAM_NAME = "Команда А"
 
