@@ -6,8 +6,8 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from api_surveys import router as surveys_router
 from api_responses import router as responses_router
+from api_surveys import router as surveys_router
 from app_logging import log, request_context
 from settings import settings
 
