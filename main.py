@@ -1,4 +1,3 @@
-import logging
 import tomllib
 from pathlib import Path
 
@@ -7,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app_logging import log, request_context
 from settings import settings
 
 PYPROJECT = Path(__file__).resolve().parent / "pyproject.toml"
@@ -25,9 +25,9 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.app_env == "dev" else None,
 )
 
-TEAM_NAME = "Команда А"
+app.middleware("http")(request_context)
 
-logger = logging.getLogger("uvicorn.error")
+TEAM_NAME = "Команда А"
 
 
 class MessageResponse(BaseModel):
@@ -64,7 +64,7 @@ def health_check():
         ) as conn:
             conn.execute("SELECT 1")
     except psycopg.Error as exc:
-        logger.warning("Health check: database is unavailable: %s", exc)
+        log.warning("database unavailable", error=str(exc))
         return JSONResponse(
             status_code=503,
             content={"status": "unhealthy", "database": "unavailable"},
