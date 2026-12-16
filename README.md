@@ -1,6 +1,6 @@
 # SurveyGuard
 
-Система анкетирования с автоматической фильтрацией аномалий: выбросов и вбросов в голосовании, активности ботов и недобросовестного заполнения (когда пользователь проставляет везде «1» или случайные значения). ML-сервис анализирует каждый ответ и помечает подозрительные, а результат виден в админ-панели.
+Учебный сервис анкетирования. Целевая функция — автоматическая фильтрация аномалий: выбросов и вбросов в голосовании, активности ботов и недобросовестного заполнения. В текущей версии 0.2.0 реализован backend-каркас: HTTP API, PostgreSQL, миграции Alembic, структурированные логи, CI/CD и деплой; ML-фильтрация, отдельный ML-сервис, Redis и интерфейс — следующие этапы.
 
 ## Команда
 
@@ -11,112 +11,165 @@
 ## Стек технологий
 
 **Backend**
-- Python 3.11
-- FastAPI
-- PostgreSQL 16
-- SQLAlchemy 2.0 + Alembic
-- Redis (кэш, rate limiting)
-
-**ML**
-- Python 3.11
-- scikit-learn (Isolation Forest, LOF)
-- XGBoost / LightGBM
-- pandas, NumPy, scipy
-- FastAPI (отдельный сервис инференса)
-
-**Frontend**
-- React 19 + TypeScript
-- Vite
-- TailwindCSS
-- React Hook Form + Zod
-- SurveyJS
+- Python 3.11, FastAPI, uvicorn
+- PostgreSQL 16, psycopg 3, SQLAlchemy 2.1 + Alembic
+- pydantic-settings, structlog
+- uv
 
 **Инфраструктура**
-- Docker + docker-compose
-- GitHub Actions
-- pytest, vitest
+- Docker + Docker Compose v2
+- GitHub Actions: `lint`, `secrets`, `test`, `build`, `publish`
+- GHCR, Caddy 2.11.9, pre-commit + gitleaks
+
+**Тестирование**
+- pytest, pytest-cov
 
 ## Архитектура
 
-```
-Frontend (React) ──▶ Backend API (FastAPI) ──▶ ML Service (FastAPI)
-                            │                         │
-                            ▼                         ▼
-                     PostgreSQL 16            Model Store
-                     + Redis                  (весов в git нет)
+```text
+Локально:   app:8000 ──────────────▶ PostgreSQL 16 (db:5432)
+Сервер:     Caddy 80/443 ──▶ app:8000 ──▶ PostgreSQL 16
+CI/CD:      push/PR ──▶ lint, secrets, test, build; push в main ──▶ publish sha-<SHA> в GHCR
 ```
 
-Backend и ML-сервис — отдельные приложения. Backend вызывает `POST /predict`, получает `{ is_anomaly, confidence, reason }` и сохраняет флаг вместе с ответом. Если ML недоступен, ответ пользователя всё равно сохраняется, а флаг уходит в статус `pending`.
+Backend и база — сервисы `app` и `db` в `compose.yaml`; на сервере перед ними стоит reverse-proxy Caddy, наружу опубликованы только его порты. Деплой — вручную скриптом `deploy/deploy.sh` (способ A из [ADR 006](docs/adr/006-production-environment.md)).
 
 ## Статус
 
-Проект в активной разработке. Идёт работа над MVP: базовое голосование, авторизация, первый набор правил фильтрации и обучение модели на синтетических данных.
+Версия **0.2.0**. Реализованы эндпоинты `GET /`, `GET /health` и `GET /version`, подключение к PostgreSQL, миграция `create surveys table`, JSON-логи с `X-Request-ID`, CI и публикация образа. ML-фильтрация, бизнес-эндпоинты, Redis, отдельный ML-сервис и frontend пока не реализованы.
 
 ## Запуск через Docker Compose
 
-Нужно: Docker с Compose v2 или новее (`docker compose version` отвечает), свободный порт 8000.
+**Нужно до шага 1:** Git; Docker с Compose v2 (`docker compose version` отвечает); свободный порт 8000 (его можно изменить переменной `APP_PORT`). Команды — для bash (macOS, Linux, Git Bash); отличия Windows PowerShell указаны отдельно.
 
-1. Создать файл с переменными окружения из примера:
-
-   ```bash
-   cp .env.example .env            # Windows PowerShell: Copy-Item .env.example .env
-   ```
-
-   Открыть `.env` и заменить `changeme` на свой пароль базы (латинские буквы и цифры).
-
-2. Поднять стек:
+1. Склонировать репозиторий и перейти в папку:
 
    ```bash
-   docker compose up --build
+   git clone https://github.com/Vox71/survey-system.git
+   cd survey-system
    ```
 
-3. Проверить — во втором окне терминала или в браузере: `http://localhost:8000/health` отвечает `{"status":"healthy","database":"ok"}`, `docker compose ps` показывает `db` в состоянии `healthy`.
+   **Ожидаемый вывод:** `Cloning into 'survey-system'...`. **Проверка:** `git ls-files .env.example compose.yaml` выводит оба имени.
 
-4. Остановить: `Ctrl+C` или `docker compose down`. Удалить вместе с данными базы: `docker compose down -v`.
+2. Создать `.env` из примера:
 
-Порт 8000 занят — задайте в `.env` `APP_PORT=8001` и проверяйте `http://localhost:8001/health`.
+   ```bash
+   cp .env.example .env
+   # Windows PowerShell: Copy-Item .env.example .env
+   ```
 
-Режим `prod` (без `/docs`): `APP_ENV=prod` в `.env` и `docker compose up -d`.
+   В `.env` заменить `changeme` на свой пароль базы — латинские буквы и цифры. **Проверка:** `grep -c '^POSTGRES_PASSWORD=changeme' .env` выводит `0` (PowerShell: `(Select-String -Path .env -Pattern '^POSTGRES_PASSWORD=changeme').Count` выводит `0`).
+
+3. Собрать и поднять стек:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+   **Ожидаемый вывод:** строки `Container ... Started` для `app` и `db`; первая сборка скачивает базовые образы — до нескольких минут. **Проверка:** `docker compose ps` — `app` и `db` в состоянии `(healthy)`, у `app` опубликован порт `8000`.
+
+4. Применить миграции к пустой базе:
+
+   ```bash
+   docker compose run --rm app alembic upgrade head
+   ```
+
+   **Ожидаемый вывод:** `Running upgrade -> 81597f01380f, create surveys table`. Сейчас это ручной шаг: сервис `migrate` в `compose.yaml` ещё не добавлен ([ADR 005](docs/adr/005-testing-and-build.md), п. 2; перенос в старт — ДЗ 2).
+
+5. Проверить приложение:
+
+   ```bash
+   curl http://localhost:8000/health
+   # Windows PowerShell: curl.exe http://localhost:8000/health
+   ```
+
+   **Ожидаемый вывод:** `{"status":"healthy","database":"ok"}`. Если ответ ещё не получен, подождите несколько секунд и повторите. **Проверка:** `curl http://localhost:8000/version` возвращает `{"version":"0.2.0","team":"Команда А"}`.
+
+6. Остановить стек: `docker compose down`; удалить вместе с данными базы: `docker compose down -v`.
+
+Порт 8000 занят — задайте в `.env` `APP_PORT=8001` и проверяйте `http://localhost:8001/health`. Режим `prod` (без `/docs`): `APP_ENV=prod` в `.env` и `docker compose up -d`.
 
 ## Локальная разработка без Docker
 
-База доступна только внутри Compose, поэтому приложение запускается через `docker compose up --build`. Запуск без Docker (`uv sync` и `uv run uvicorn main:app`) завершается ошибкой `database_url Field required` — так и должно быть: приложение проверяет настройки при старте.
+Обычный способ запуска — Docker Compose выше. Запуск без Docker возможен, только если PostgreSQL уже доступна и задан `DATABASE_URL`:
+
+```bash
+DATABASE_URL=postgresql://user:password@localhost:5432/surveyguard uv run uvicorn main:app
+```
+
+Без `DATABASE_URL` импорт приложения завершается ошибкой `database_url Field required` — это ожидаемо: настройки проверяются при старте.
+
+## Развёртывание на сервере
+
+VPS нет (ситуация I) — [DEPLOY.md](DEPLOY.md).
 
 ## API
 
-OpenAPI-документация генерируется FastAPI автоматически из кода приложения:
+Эндпоинты описаны в коде FastAPI; статическая схема для `prod` — [docs/openapi.json](docs/openapi.json).
 
-- `/docs` — Swagger UI в `dev`; в `prod` отключены (`404`) — решение практики №4
-- `/redoc` — ReDoc в `dev`; в `prod` отключены
-- `/openapi.json` — спецификация в `dev`; в `prod` отключена
-- [`openapi.json`](openapi.json) — статическая схема для `prod`; обновлять при изменении API
+| Метод | Путь | Назначение | Коды | Пример ответа |
+|---|---|---|---|---|
+| GET | `/` | Приветствие | `200` | `{"message":"Hello World"}` |
+| GET | `/health` | Приложение и PostgreSQL отвечают | `200`, `503` | `{"status":"healthy","database":"ok"}` / `{"status":"unhealthy","database":"unavailable"}` |
+| GET | `/version` | Версия приложения и команда | `200` | `{"version":"0.2.0","team":"Команда А"}` |
 
-| Метод | Путь | Описание |
-| --- | --- | --- |
-| GET | `/` | Приветствие |
-| GET | `/health` | Проверка приложения и подключения к PostgreSQL |
-| GET | `/version` | Версия приложения и команда-владелец |
+Примеры:
 
-`GET /health` возвращает `{"status":"healthy","database":"ok"}` при доступной базе и `503` — при недоступной.
+```bash
+curl -sS -i http://localhost:8000/health
+curl -sS http://localhost:8000/version
+```
+
+```powershell
+# Windows PowerShell
+Invoke-RestMethod -Uri http://localhost:8000/version
+```
+
+`GET /health` при недоступной базе возвращает `503` и тело `{"status":"unhealthy","database":"unavailable"}`. На каждый запрос приходит заголовок `X-Request-ID`; он же пишется в JSON-логи.
+
+**Схема OpenAPI.** Вариант (а) [ADR 006](docs/adr/006-production-environment.md), п. 8: в `dev` доступны `/docs`, `/redoc` и `/openapi.json`; в `prod` они отключены (`404`), а схема лежит в [docs/openapi.json](docs/openapi.json). Выгрузить и проверить совпадение с кодом:
+
+```bash
+DATABASE_URL=postgresql://unused uv run python scripts/export_openapi.py
+git diff --exit-code docs/openapi.json
+```
+
+Пустой вывод `git diff` и код выхода `0` означают, что файл совпадает с кодом; команда печатает `docs/openapi.json: <число> bytes`. В `prod` статическая схема — источник для проверяющего.
 
 ## Структура репозитория
 
-```
-backend/        # FastAPI, бизнес-логика, БД
-ml_service/     # feature engineering, модели, /predict
-frontend/       # React + TS + Vite
-compose.yaml
-Dockerfile
-.env.example
-CONTRIBUTING.md
+```text
+main.py                  # FastAPI-приложение и эндпоинты
+app_logging.py           # structlog, X-Request-ID, middleware
+settings.py              # pydantic-settings: APP_ENV, DATABASE_URL, LOG_LEVEL
+migrations/              # Alembic
+tests/                   # pytest
+deploy/                  # compose.yaml, Caddyfile, .env.example, deploy.sh
+docs/adr/                # ADR 001–006
+docs/openapi.json        # статическая OpenAPI-схема для prod
+scripts/export_openapi.py
+compose.yaml, Dockerfile, .env.example
+DEPLOY.md, CONTRIBUTING.md
 ```
 
 ## Документация
 
-- `CONTRIBUTING.md` — правила разработки, стиль кода, чек-лист перед PR.
-- `docs/adr/` — ADR 001 и ADR 002.
-- `docs/environment-schema.md` — схема окружения проекта.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — правила ветвления, коммитов, ревью и локальные проверки.
+- [DEPLOY.md](DEPLOY.md) — развёртывание на локальном «сервере» (ситуация I).
+- [docs/environment-schema.md](docs/environment-schema.md) — схема окружения проекта.
+- [docs/openapi.json](docs/openapi.json) — статическая OpenAPI-схема.
+
+**Архитектурные решения (ADR):**
+
+| № | Решение | Статус | Файл |
+|---|---|---|---|
+| 001 | Выбор стратегии ветвления Git | Предложено | [001-branching-strategy.md](docs/adr/001-branching-strategy.md) |
+| 002 | Выбор менеджера зависимостей | Принято | [002-dependency-manager.md](docs/adr/002-dependency-manager.md) |
+| 003 | Управление конфигурацией и секретами | Принято | [003-configuration.md](docs/adr/003-configuration.md) |
+| 004 | CI-пайплайн | Принято | [004-ci-pipeline.md](docs/adr/004-ci-pipeline.md) |
+| 005 | Тестирование и сборка | Принято | [005-testing-and-build.md](docs/adr/005-testing-and-build.md) |
+| 006 | Продакшн-окружение: деплой и наблюдаемость | Предложено | [006-production-environment.md](docs/adr/006-production-environment.md) |
 
 ## Лицензия
 
-MIT. См. файл `LICENSE`.
+MIT. См. файл [LICENSE](LICENSE).
