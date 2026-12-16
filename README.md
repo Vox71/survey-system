@@ -86,9 +86,10 @@ Backend и ML-сервис — отдельные приложения. Backend 
 
 OpenAPI-документация генерируется FastAPI автоматически из кода приложения:
 
-- `/docs` — Swagger UI (интерактивная документация)
-- `/redoc` — ReDoc
-- `/openapi.json` — OpenAPI-спецификация
+- `/docs` — Swagger UI в `dev`; в `prod` отключены (`404`) — решение практики №4
+- `/redoc` — ReDoc в `dev`; в `prod` отключены
+- `/openapi.json` — спецификация в `dev`; в `prod` отключена
+- [`openapi.json`](openapi.json) — статическая схема для `prod`; обновлять при изменении API
 
 | Метод | Путь | Описание |
 | --- | --- | --- |
