@@ -4,7 +4,7 @@ from pathlib import Path
 import psycopg
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app_logging import log, request_context
 from settings import settings
@@ -14,7 +14,10 @@ APP_VERSION = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["v
 
 app = FastAPI(
     title="SurveyGuard API",
-    description="HTTP API сервиса анкетирования SurveyGuard.",
+    description=(
+        "HTTP API сервиса анкетирования SurveyGuard. "
+        "Схема: /docs при APP_ENV=dev; в prod — docs/openapi.json."
+    ),
     version=APP_VERSION,
     openapi_tags=[
         {"name": "system", "description": "Служебные эндпоинты."},
@@ -31,17 +34,24 @@ TEAM_NAME = "Команда А"
 
 
 class MessageResponse(BaseModel):
-    message: str
+    message: str = Field(
+        description="Приветственное сообщение", examples=["Hello World"]
+    )
 
 
 class HealthResponse(BaseModel):
-    status: str
-    database: str
+    status: str = Field(description="Состояние приложения", examples=["healthy"])
+    database: str = Field(description="Состояние базы данных", examples=["ok"])
+
+
+class HealthErrorResponse(BaseModel):
+    status: str = Field(description="Состояние приложения", examples=["unhealthy"])
+    database: str = Field(description="Состояние базы данных", examples=["unavailable"])
 
 
 class VersionResponse(BaseModel):
-    version: str
-    team: str
+    version: str = Field(description="Версия приложения", examples=["0.2.0"])
+    team: str = Field(description="Команда-владелец", examples=["Команда А"])
 
 
 @app.get("/", tags=["system"], summary="Приветствие", response_model=MessageResponse)
@@ -55,6 +65,17 @@ async def root():
     tags=["system"],
     summary="Проверка состояния",
     response_model=HealthResponse,
+    responses={
+        503: {
+            "model": HealthErrorResponse,
+            "description": "База данных недоступна",
+            "content": {
+                "application/json": {
+                    "example": {"status": "unhealthy", "database": "unavailable"}
+                }
+            },
+        }
+    },
 )
 def health_check():
     """Приложение работает и база данных отвечает на запрос."""
