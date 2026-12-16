@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SurveyGuard API",
-    "description": "HTTP API сервиса анкетирования SurveyGuard.",
+    "description": "HTTP API сервиса анкетирования SurveyGuard. Схема: /docs при APP_ENV=dev; в prod — docs/openapi.json.",
     "version": "0.2.0"
   },
   "paths": {
@@ -46,6 +46,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "База данных недоступна",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthErrorResponse"
+                },
+                "example": {
+                  "status": "unhealthy",
+                  "database": "unavailable"
+                }
+              }
+            }
           }
         }
       }
@@ -75,15 +89,49 @@
   },
   "components": {
     "schemas": {
+      "HealthErrorResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Состояние приложения",
+            "examples": [
+              "unhealthy"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "title": "Database",
+            "description": "Состояние базы данных",
+            "examples": [
+              "unavailable"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "HealthErrorResponse"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
             "type": "string",
-            "title": "Status"
+            "title": "Status",
+            "description": "Состояние приложения",
+            "examples": [
+              "healthy"
+            ]
           },
           "database": {
             "type": "string",
-            "title": "Database"
+            "title": "Database",
+            "description": "Состояние базы данных",
+            "examples": [
+              "ok"
+            ]
           }
         },
         "type": "object",
@@ -97,7 +145,11 @@
         "properties": {
           "message": {
             "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "description": "Приветственное сообщение",
+            "examples": [
+              "Hello World"
+            ]
           }
         },
         "type": "object",
@@ -110,11 +162,19 @@
         "properties": {
           "version": {
             "type": "string",
-            "title": "Version"
+            "title": "Version",
+            "description": "Версия приложения",
+            "examples": [
+              "0.2.0"
+            ]
           },
           "team": {
             "type": "string",
-            "title": "Team"
+            "title": "Team",
+            "description": "Команда-владелец",
+            "examples": [
+              "Команда А"
+            ]
           }
         },
         "type": "object",
