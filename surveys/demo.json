@@ -1,0 +1,28 @@
+{
+  "slug": "demo",
+  "version": 1,
+  "title": "Демо-опрос",
+  "description": "Проверка MVP",
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "single_choice",
+      "text": "Как вам сервис?",
+      "options": [
+        {"id": "o1", "text": "Отлично"},
+        {"id": "o2", "text": "Нормально"},
+        {"id": "o3", "text": "Плохо"}
+      ]
+    },
+    {
+      "id": "b2",
+      "type": "multiple_choice",
+      "text": "Что уже пробовали?",
+      "options": [
+        {"id": "o1", "text": "Создавать опросы"},
+        {"id": "o2", "text": "Проходить опросы"},
+        {"id": "o3", "text": "Смотреть результаты"}
+      ]
+    }
+  ]
+}

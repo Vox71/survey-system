@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from api_surveys import router as surveys_router
 from app_logging import log, request_context
 from settings import settings
 
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 app.middleware("http")(request_context)
+app.include_router(surveys_router)
 
 TEAM_NAME = "Команда А"
 
