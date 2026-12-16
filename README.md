@@ -163,12 +163,12 @@ DEPLOY.md, CONTRIBUTING.md
 
 | № | Решение | Статус | Файл |
 |---|---|---|---|
-| 001 | Выбор стратегии ветвления Git | Предложено | [001-branching-strategy.md](docs/adr/001-branching-strategy.md) |
+| 001 | Выбор стратегии ветвления Git | Принято | [001-branching-strategy.md](docs/adr/001-branching-strategy.md) |
 | 002 | Выбор менеджера зависимостей | Принято | [002-dependency-manager.md](docs/adr/002-dependency-manager.md) |
 | 003 | Управление конфигурацией и секретами | Принято | [003-configuration.md](docs/adr/003-configuration.md) |
 | 004 | CI-пайплайн | Принято | [004-ci-pipeline.md](docs/adr/004-ci-pipeline.md) |
 | 005 | Тестирование и сборка | Принято | [005-testing-and-build.md](docs/adr/005-testing-and-build.md) |
-| 006 | Продакшн-окружение: деплой и наблюдаемость | Предложено | [006-production-environment.md](docs/adr/006-production-environment.md) |
+| 006 | Продакшн-окружение: деплой и наблюдаемость | Принято | [006-production-environment.md](docs/adr/006-production-environment.md) |
 
 ## Лицензия
 
