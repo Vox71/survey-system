@@ -38,7 +38,7 @@ app.include_router(responses_router)
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).resolve().parent / "static"),
-    name="static"
+    name="static",
 )
 app.include_router(web_router)
 
