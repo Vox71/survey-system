@@ -6,7 +6,7 @@
 
 **Нужно до шага 1:** Git; Docker с Compose v2 (`docker compose version` отвечает); свободные порты 80 и 443; пакет `ghcr.io/vox71/survey-system` публичный; доступ к GitHub. SSH не нужен: «сервер» — этот же ноутбук.
 
-**Проверено:** 2026-12-16, локальный клон `/home/jbuk/Projects/survey-system-deploy`, образ `sha-40574c4f46f8cd45d0d2d5c8f8b3d2cdbc5f56d4`, Caddy `2.11.9`, временный сертификат `Caddy Local Authority - ECC Intermediate`.
+**Проверено:** 2026-12-17, локальный клон `/home/jbuk/Projects/survey-system-deploy`, образ `sha-327f49501c092910e0876e25f14dff36d95d9e12`, Caddy `2.11.9`, временный сертификат `Caddy Local Authority - ECC Intermediate`.
 
 1. Создать отдельный клон-«сервер» в новой папке:
 
@@ -57,7 +57,7 @@
    docker compose run --rm app alembic upgrade head
    ```
 
-   **Ожидаемый вывод:** `Running upgrade -> 81597f01380f, create surveys table`. Причина ручного шага — ситуация G, [ADR 005](docs/adr/005-testing-and-build.md), п. 2; перенос в старт — ДЗ 2.
+   **Ожидаемый вывод:** `Running upgrade -> 81597f01380f, create surveys table` и `Running upgrade 81597f01380f -> b7e1a2c3d4f5, create submissions and answers tables`. Причина ручного шага — ситуация G, [ADR 005](docs/adr/005-testing-and-build.md), п. 2; перенос в старт — ДЗ 2.
 
 5. Проверить снаружи:
 
