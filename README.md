@@ -1,6 +1,6 @@
 # SurveyGuard
 
-Учебный сервис анкетирования. Целевая функция — автоматическая фильтрация аномалий: выбросов и вбросов в голосовании, активности ботов и недобросовестного заполнения. В текущей версии 0.2.0 реализован backend-каркас: HTTP API, PostgreSQL, миграции Alembic, структурированные логи, CI/CD и деплой; ML-фильтрация, отдельный ML-сервис, Redis и интерфейс — следующие этапы.
+Учебный сервис анкетирования. Целевая функция — автоматическая фильтрация аномалий: выбросов и вбросов в голосовании, активности ботов и недобросовестного заполнения. В текущей версии 0.2.0 реализован MVP проведения опросов: JSON-файлы опросов в репозитории, веб-страница с блоками и вариантами ответа, сохранение отправок в PostgreSQL, HTTP API, миграции Alembic, структурированные логи, CI/CD и деплой. ML-фильтрация, отдельный ML-сервис, Redis, аналитика и расширенный интерфейс — следующие этапы.
 
 ## Команда
 
@@ -21,22 +21,28 @@
 - GitHub Actions: `lint`, `secrets`, `test`, `build`, `publish`
 - GHCR, Caddy 2.11.9, pre-commit + gitleaks
 
+**Интерфейс**
+- HTML, CSS, vanilla JavaScript без сборки
+
 **Тестирование**
 - pytest, pytest-cov
 
 ## Архитектура
 
 ```text
-Локально:   app:8000 ──────────────▶ PostgreSQL 16 (db:5432)
-Сервер:     Caddy 80/443 ──▶ app:8000 ──▶ PostgreSQL 16
-CI/CD:      push/PR ──▶ lint, secrets, test, build; push в main ──▶ publish sha-<SHA> в GHCR
+Браузер
+  ├─ GET /surveys/{slug}  → app (HTML-страница) → GET /api/surveys/{slug} → surveys/{slug}.json
+  └─ POST /api/surveys/{slug}/responses → app → PostgreSQL 16 (submissions, answers)
+
+Сервер: Caddy 80/443 → app:8000 → PostgreSQL 16
+CI/CD:  push/PR → lint, secrets, test, build; push в main → publish sha-<SHA> в GHCR
 ```
 
-Backend и база — сервисы `app` и `db` в `compose.yaml`; на сервере перед ними стоит reverse-proxy Caddy, наружу опубликованы только его порты. Деплой — вручную скриптом `deploy/deploy.sh` (способ A из [ADR 006](docs/adr/006-production-environment.md)).
+Backend и база — сервисы `app` и `db` в `compose.yaml`; на сервере перед ними стоит reverse-proxy Caddy, наружу опубликованы только его порты. Деплой — вручную скриптом `deploy/deploy.sh` (способ A из [ADR 006](docs/adr/006-production-environment.md)). Определения опросов лежат в `surveys/*.json`, результаты — в таблицах `submissions` и `answers`.
 
 ## Статус
 
-Версия **0.2.0**. Реализованы эндпоинты `GET /`, `GET /health` и `GET /version`, подключение к PostgreSQL, миграция `create surveys table`, JSON-логи с `X-Request-ID`, CI и публикация образа. ML-фильтрация, бизнес-эндпоинты, Redis, отдельный ML-сервис и frontend пока не реализованы.
+Версия **0.2.0**. Реализованы эндпоинты `GET /`, `GET /health`, `GET /version`, выдача опроса `GET /api/surveys/{slug}`, сохранение ответов `POST /api/surveys/{slug}/responses`, веб-страница `/surveys/{slug}`, подключение к PostgreSQL, миграции `surveys`, `submissions` и `answers`, JSON-логи с `X-Request-ID`, CI и публикация образа. ML-фильтрация, Redis, отдельный ML-сервис, аналитика и дашборд пока не реализованы.
 
 ## Запуск через Docker Compose
 
@@ -74,7 +80,7 @@ Backend и база — сервисы `app` и `db` в `compose.yaml`; на с�
    docker compose run --rm app alembic upgrade head
    ```
 
-   **Ожидаемый вывод:** `Running upgrade -> 81597f01380f, create surveys table`. Сейчас это ручной шаг: сервис `migrate` в `compose.yaml` ещё не добавлен ([ADR 005](docs/adr/005-testing-and-build.md), п. 2; перенос в старт — ДЗ 2).
+   **Ожидаемый вывод:** `Running upgrade -> 81597f01380f, create surveys table` и `Running upgrade 81597f01380f -> b7e1a2c3d4f5, create submissions and answers tables`. Сейчас это ручной шаг: сервис `migrate` в `compose.yaml` ещё не добавлен ([ADR 005](docs/adr/005-testing-and-build.md), п. 2; перенос в старт — ДЗ 2).
 
 5. Проверить приложение:
 
@@ -88,6 +94,16 @@ Backend и база — сервисы `app` и `db` в `compose.yaml`; на с�
 6. Остановить стек: `docker compose down`; удалить вместе с данными базы: `docker compose down -v`.
 
 Порт 8000 занят — задайте в `.env` `APP_PORT=8001` и проверяйте `http://localhost:8001/health`. Режим `prod` (без `/docs`): `APP_ENV=prod` в `.env` и `docker compose up -d`.
+
+## MVP: как пройти опрос
+
+В репозитории есть пример `surveys/demo.json`. После запуска откройте:
+
+```text
+http://localhost:8000/surveys/demo
+```
+
+Если в `.env` задан `APP_PORT=8001`, адрес будет `http://localhost:8001/surveys/demo`. Выберите варианты в блоках и нажмите «Отправить». Результат сохраняется в PostgreSQL: одна строка в `submissions` и по строке в `answers` на каждый выбранный вариант. Новый опрос добавляется файлом `surveys/<slug>.json`.
 
 ## Локальная разработка без Docker
 
@@ -112,12 +128,24 @@ VPS нет (ситуация I) — [DEPLOY.md](DEPLOY.md).
 | GET | `/` | Приветствие | `200` | `{"message":"Hello World"}` |
 | GET | `/health` | Приложение и PostgreSQL отвечают | `200`, `503` | `{"status":"healthy","database":"ok"}` / `{"status":"unhealthy","database":"unavailable"}` |
 | GET | `/version` | Версия приложения и команда | `200` | `{"version":"0.2.0","team":"Команда А"}` |
+| GET | `/api/surveys/{slug}` | JSON опроса из `surveys/<slug>.json` | `200`, `404`, `500` | `{"slug":"demo","version":1,"title":"Демо-опрос",...}` |
+| POST | `/api/surveys/{slug}/responses` | Проверить и сохранить ответы | `201`, `404`, `422`, `500` | `{"submission_id":42}` |
+| GET | `/surveys/{slug}` | HTML-страница прохождения опроса | `200` | HTML со скриптом `survey.js` |
 
 Примеры:
 
 ```bash
 curl -sS -i http://localhost:8000/health
 curl -sS http://localhost:8000/version
+curl -sS http://localhost:8000/api/surveys/demo
+```
+
+Отправка ответов на демо-опрос:
+
+```bash
+curl -sS -X POST http://localhost:8000/api/surveys/demo/responses \
+  -H "Content-Type: application/json" \
+  -d '{"answers":{"b1":["o1"],"b2":["o1","o2"]}}'
 ```
 
 ```powershell
@@ -125,7 +153,7 @@ curl -sS http://localhost:8000/version
 Invoke-RestMethod -Uri http://localhost:8000/version
 ```
 
-`GET /health` при недоступной базе возвращает `503` и тело `{"status":"unhealthy","database":"unavailable"}`. На каждый запрос приходит заголовок `X-Request-ID`; он же пишется в JSON-логи.
+`GET /health` при недоступной базе возвращает `503` и тело `{"status":"unhealthy","database":"unavailable"}`. На каждый запрос приходит заголовок `X-Request-ID`; он же пишется в JSON-логи. Ответы валидируются по JSON опроса: обязательны все блоки, для `single_choice` — ровно один вариант, для `multiple_choice` — минимум один, без дублей и чужих `option_id`.
 
 **Схема OpenAPI.** Вариант (а) [ADR 006](docs/adr/006-production-environment.md), п. 8: в `dev` доступны `/docs`, `/redoc` и `/openapi.json`; в `prod` они отключены (`404`), а схема лежит в [docs/openapi.json](docs/openapi.json). Выгрузить и проверить совпадение с кодом:
 
@@ -139,7 +167,13 @@ git diff --exit-code docs/openapi.json
 ## Структура репозитория
 
 ```text
-main.py                  # FastAPI-приложение и эндпоинты
+main.py                  # FastAPI-приложение и системные эндпоинты
+api_surveys.py           # GET /api/surveys/{slug}
+api_responses.py         # POST /api/surveys/{slug}/responses
+survey_definition.py     # чтение и проверка surveys/*.json
+web.py                   # GET /surveys/{slug}
+static/                  # survey.html, survey.js, style.css
+surveys/demo.json        # пример опроса
 app_logging.py           # structlog, X-Request-ID, middleware
 settings.py              # pydantic-settings: APP_ENV, DATABASE_URL, LOG_LEVEL
 migrations/              # Alembic
